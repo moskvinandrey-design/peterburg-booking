@@ -84,6 +84,46 @@ body {
   border-radius: 10px;
 }
 
+.header-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.header-meta-row .brand-address {
+  margin-top: 0;
+}
+
+.lang-switcher {
+  display: inline-flex;
+  border: 1px solid var(--border-gold);
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(7, 36, 29, 0.75);
+}
+
+.lang-btn {
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--cream-muted);
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.lang-btn:hover {
+  color: var(--gold-light);
+}
+
+.lang-btn.active {
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  color: #161207;
+}
+
 .brand-title {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 2.2rem;

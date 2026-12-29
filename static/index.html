@@ -13,7 +13,14 @@
   <div class="app-shell">
     <header class="brand-header brand-header--logo">
       <img src="/static/logo.jpg" alt="Peterburg — Butik za šišanje" class="brand-logo" />
-      <div class="brand-address">📍 Браће Радић 12, Суботица</div>
+      <div class="header-meta-row">
+        <div class="brand-address">📍 Браће Радић 12, Суботица</div>
+        <nav class="lang-switcher" aria-label="Язык">
+          <a class="lang-btn active" href="/">RU</a>
+          <a class="lang-btn" href="/en">EN</a>
+          <a class="lang-btn" href="/sr">SR</a>
+        </nav>
+      </div>
     </header>
 
     <div class="stepper" id="stepper">
@@ -106,6 +113,7 @@
     </section>
   </div>
 
+  <script>window.INITIAL_LANG = "ru";</script>
   <script src="/static/booking.js"></script>
 </body>
 </html>
