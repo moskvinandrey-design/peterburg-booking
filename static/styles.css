@@ -728,14 +728,25 @@ body {
   background: linear-gradient(135deg, var(--gold-light), var(--gold));
   color: #161207;
   border-radius: 5px;
-  padding: 2px 5px;
-  font-size: 0.7rem;
+  padding: 2px 6px;
+  font-size: 0.72rem;
   font-weight: 700;
+  line-height: 1.25;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.booking-chip-sub {
+  font-size: 0.65rem;
+  font-weight: 600;
+  opacity: 0.85;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
 }
 
 .admin-tabs {

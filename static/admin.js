@@ -198,9 +198,14 @@ function renderScheduleGrid() {
         cell.classList.add("booked");
         cell.dataset.bookingId = String(bk.id);
         if (mins === bk.start_min) {
+          const dur = Math.max(15, bk.end_min - bk.start_min);
+          const heightPx = Math.max(14, Math.round((dur * 22) / 30) - 2);
           const chip = document.createElement("div");
           chip.className = "booking-chip";
-          chip.textContent = `${formatTime(bk.start_min)} ${bk.client_name}`;
+          chip.style.height = `${heightPx}px`;
+          const titleLine = `<div>${formatTime(bk.start_min)}–${formatTime(bk.end_min)} · ${bk.client_name}</div>`;
+          const subLine = dur >= 45 ? `<div class="booking-chip-sub">${bk.service_name}</div>` : "";
+          chip.innerHTML = titleLine + subLine;
           cell.appendChild(chip);
         }
       }
