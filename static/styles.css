@@ -605,6 +605,11 @@ body {
   cursor: pointer;
 }
 
+.mode-btn.active-browse {
+  background: rgba(214, 178, 94, 0.25);
+  color: var(--gold-light);
+}
+
 .mode-btn.active-work {
   background: rgba(82, 199, 136, 0.28);
   color: #b7f5d2;
@@ -676,6 +681,11 @@ body {
   border-left: 1px solid rgba(214, 178, 94, 0.14);
   border-bottom: 1px solid rgba(214, 178, 94, 0.07);
   position: relative;
+  cursor: default;
+  touch-action: auto;
+}
+
+.schedule-grid.paint-active .slot-cell {
   cursor: crosshair;
   touch-action: none;
 }

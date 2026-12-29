@@ -1,7 +1,7 @@
 const adminState = {
   startDate: getMonday(new Date()),
   viewDays: 7,
-  paintMode: "work", // "work" or "off"
+  paintMode: "browse", // "browse", "work", or "off"
   schedule: { working_blocks: [], bookings: [], external_busy: [] },
   dragging: false,
   dragDate: null,
@@ -122,7 +122,8 @@ async function loadSchedule() {
 
 function renderScheduleGrid() {
   const grid = document.getElementById("schedule-grid");
-  grid.className = adminState.viewDays === 1 ? "schedule-grid day-mode" : "schedule-grid";
+  const modeCls = adminState.paintMode === "browse" ? "" : " paint-active";
+  grid.className = (adminState.viewDays === 1 ? "schedule-grid day-mode" : "schedule-grid") + modeCls;
   grid.innerHTML = "";
 
   const endDate = addDays(adminState.startDate, adminState.viewDays - 1);
@@ -237,6 +238,10 @@ gridEl.addEventListener("pointerdown", (e) => {
     return;
   }
 
+  if (adminState.paintMode === "browse") {
+    return;
+  }
+
   adminState.dragging = true;
   adminState.dragDate = cell.dataset.date;
   adminState.dragStartMin = Number(cell.dataset.min);
@@ -281,16 +286,20 @@ window.addEventListener("pointerup", async () => {
 });
 
 // Toolbar controls
-document.getElementById("mode-work").addEventListener("click", () => {
-  adminState.paintMode = "work";
-  document.getElementById("mode-work").className = "mode-btn active-work";
-  document.getElementById("mode-off").className = "mode-btn";
-});
+function setPaintMode(mode) {
+  adminState.paintMode = mode;
+  document.getElementById("mode-browse").className = mode === "browse" ? "mode-btn active-browse" : "mode-btn";
+  document.getElementById("mode-work").className = mode === "work" ? "mode-btn active-work" : "mode-btn";
+  document.getElementById("mode-off").className = mode === "off" ? "mode-btn active-off" : "mode-btn";
+  gridEl.classList.toggle("paint-active", mode !== "browse");
+}
 
+document.getElementById("mode-browse").addEventListener("click", () => setPaintMode("browse"));
+document.getElementById("mode-work").addEventListener("click", () => {
+  setPaintMode(adminState.paintMode === "work" ? "browse" : "work");
+});
 document.getElementById("mode-off").addEventListener("click", () => {
-  adminState.paintMode = "off";
-  document.getElementById("mode-off").className = "mode-btn active-off";
-  document.getElementById("mode-work").className = "mode-btn";
+  setPaintMode(adminState.paintMode === "off" ? "browse" : "off");
 });
 
 document.getElementById("view-week").addEventListener("click", () => {
