@@ -148,6 +148,17 @@ function renderScheduleGrid() {
     const head = document.createElement("div");
     head.className = "grid-head-cell" + (iso === todayIso ? " today" : "");
     head.textContent = formatShortDay(iso);
+    if (adminState.viewDays === 7) {
+      head.style.cursor = "pointer";
+      head.title = "Нажмите, чтобы открыть этот день";
+      head.addEventListener("click", () => {
+        adminState.viewDays = 1;
+        adminState.startDate = iso;
+        document.getElementById("view-day").className = "mode-btn active-work";
+        document.getElementById("view-week").className = "mode-btn";
+        loadSchedule();
+      });
+    }
     grid.appendChild(head);
   });
 
@@ -465,7 +476,10 @@ document.getElementById("sync-ical-form").addEventListener("submit", async (e) =
     showBanner("sync-status", data.error || "Ошибка синхронизации", true);
     return;
   }
-  showBanner("sync-status", `Синхронизировано занятых интервалов: ${data.synced_segments}`);
+  showBanner(
+    "sync-status",
+    `Синхронизировано занятых интервалов: ${data.synced_segments} (событий в календаре: ${data.total_events_in_feed ?? data.synced_segments})`
+  );
   await loadSyncSettings();
   await loadSchedule();
 });
