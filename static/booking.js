@@ -494,6 +494,7 @@ document.getElementById("booking-form").addEventListener("submit", async (e) => 
         client_name: document.getElementById("client-name").value,
         client_phone: document.getElementById("client-phone").value,
         client_telegram: document.getElementById("client-telegram").value,
+        marketing_opt_in: Boolean(document.getElementById("marketing-opt-in")?.checked),
       }),
     });
     const data = await res.json();

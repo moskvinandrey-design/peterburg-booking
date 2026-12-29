@@ -88,7 +88,14 @@
             <label class="form-label" for="client-telegram">Telegram *</label>
             <input class="form-input" id="client-telegram" type="text" required placeholder="@korisnicko_ime ili broj telefona" />
           </div>
+          <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.82rem; color: var(--cream-muted); margin-bottom:14px; cursor:pointer;">
+            <input type="checkbox" id="marketing-opt-in" style="margin-top:3px;" />
+            <span>Želim da primam ponude i novosti putem SMS-a ili emaila.</span>
+          </label>
           <button class="btn btn-gold btn-full" type="submit" id="submit-booking">Potvrdi zakazivanje</button>
+          <p style="margin-top:10px; font-size:0.78rem; color: var(--cream-muted); text-align:center; line-height:1.4;">
+            Zakazivanjem potvrđujete da ste upoznati sa <a href="/privacy" target="_blank" rel="noopener" style="color: var(--gold-light); text-decoration: underline;">Obaveštenjem o obradi podataka o ličnosti</a>.
+          </p>
         </form>
       </div>
     </section>
