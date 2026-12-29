@@ -2,8 +2,10 @@ import hashlib
 import os
 import secrets
 import sqlite3
+import ssl
 import uuid
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import unquote, urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "booking.db")
@@ -121,7 +123,79 @@ INITIAL_SERVICES = [
 ]
 
 
-def get_conn() -> sqlite3.Connection:
+class PgRow(dict):
+    def __init__(self, cols: list[str], values: tuple):
+        super().__init__(zip(cols, values))
+        self._values = values
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+class PgCursorWrapper:
+    def __init__(self, cur):
+        self._cur = cur
+        self._cols = [d[0] for d in cur.description] if cur.description else []
+
+    def fetchone(self):
+        row = self._cur.fetchone()
+        if row is None:
+            return None
+        return PgRow(self._cols, row)
+
+    def fetchall(self):
+        return [PgRow(self._cols, r) for r in self._cur.fetchall()]
+
+
+class PgConnWrapper:
+    def __init__(self, raw_conn):
+        self._conn = raw_conn
+
+    def _convert_sql(self, sql: str) -> str:
+        return sql.replace("?", "%s")
+
+    def execute(self, sql: str, params: tuple | list = ()):
+        cur = self._conn.cursor()
+        cur.execute(self._convert_sql(sql), params)
+        return PgCursorWrapper(cur)
+
+    def executemany(self, sql: str, seq):
+        cur = self._conn.cursor()
+        cur.executemany(self._convert_sql(sql), seq)
+        return PgCursorWrapper(cur)
+
+    def commit(self):
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
+
+def _is_postgres() -> bool:
+    return bool(os.environ.get("DATABASE_URL", "").strip())
+
+
+def get_conn():
+    db_url = os.environ.get("DATABASE_URL", "").strip()
+    if db_url:
+        import pg8000.dbapi
+
+        parsed = urlparse(db_url)
+        ssl_ctx = ssl.create_default_context()
+        ssl_ctx.check_hostname = False
+        ssl_ctx.verify_mode = ssl.CERT_NONE
+        raw = pg8000.dbapi.connect(
+            user=unquote(parsed.username or ""),
+            password=unquote(parsed.password or ""),
+            host=parsed.hostname or "localhost",
+            port=parsed.port or 5432,
+            database=(parsed.path or "").lstrip("/"),
+            ssl_context=ssl_ctx if "sslmode=disable" not in db_url else None,
+        )
+        return PgConnWrapper(raw)
+
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
@@ -145,64 +219,130 @@ def verify_pin(pin: str, stored: str) -> bool:
 
 def init_db() -> None:
     conn = get_conn()
+    is_pg = _is_postgres()
     try:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS services (
-                id INTEGER PRIMARY KEY,
-                category TEXT NOT NULL,
-                name TEXT NOT NULL,
-                subtitle TEXT NOT NULL DEFAULT '',
-                description TEXT NOT NULL DEFAULT '',
-                duration_min INTEGER NOT NULL,
-                price_rsd INTEGER NOT NULL,
-                sort_order INTEGER NOT NULL DEFAULT 0,
-                active INTEGER NOT NULL DEFAULT 1
-            );
+        if is_pg:
+            ddl_statements = [
+                """
+                CREATE TABLE IF NOT EXISTS services (
+                    id INTEGER PRIMARY KEY,
+                    category TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    subtitle TEXT NOT NULL DEFAULT '',
+                    description TEXT NOT NULL DEFAULT '',
+                    duration_min INTEGER NOT NULL,
+                    price_rsd INTEGER NOT NULL,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    active INTEGER NOT NULL DEFAULT 1
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS working_blocks (
+                    id SERIAL PRIMARY KEY,
+                    date TEXT NOT NULL,
+                    start_min INTEGER NOT NULL,
+                    end_min INTEGER NOT NULL
+                )
+                """,
+                "CREATE INDEX IF NOT EXISTS idx_wb_date ON working_blocks(date)",
+                """
+                CREATE TABLE IF NOT EXISTS bookings (
+                    id SERIAL PRIMARY KEY,
+                    uid TEXT NOT NULL UNIQUE,
+                    service_id INTEGER NOT NULL REFERENCES services(id),
+                    service_name TEXT NOT NULL,
+                    duration_min INTEGER NOT NULL,
+                    price_rsd INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    start_min INTEGER NOT NULL,
+                    end_min INTEGER NOT NULL,
+                    client_name TEXT NOT NULL,
+                    client_phone TEXT NOT NULL,
+                    client_telegram TEXT NOT NULL,
+                    notes TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'confirmed',
+                    created_at TEXT NOT NULL
+                )
+                """,
+                "CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings(date)",
+                """
+                CREATE TABLE IF NOT EXISTS external_busy_events (
+                    id SERIAL PRIMARY KEY,
+                    date TEXT NOT NULL,
+                    start_min INTEGER NOT NULL,
+                    end_min INTEGER NOT NULL,
+                    summary TEXT NOT NULL DEFAULT '',
+                    uid TEXT NOT NULL DEFAULT ''
+                )
+                """,
+                "CREATE INDEX IF NOT EXISTS idx_ext_date ON external_busy_events(date)",
+                """
+                CREATE TABLE IF NOT EXISTS settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+                """,
+            ]
+            for stmt in ddl_statements:
+                conn.execute(stmt)
+        else:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS services (
+                    id INTEGER PRIMARY KEY,
+                    category TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    subtitle TEXT NOT NULL DEFAULT '',
+                    description TEXT NOT NULL DEFAULT '',
+                    duration_min INTEGER NOT NULL,
+                    price_rsd INTEGER NOT NULL,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    active INTEGER NOT NULL DEFAULT 1
+                );
 
-            CREATE TABLE IF NOT EXISTS working_blocks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                date TEXT NOT NULL,
-                start_min INTEGER NOT NULL,
-                end_min INTEGER NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_wb_date ON working_blocks(date);
+                CREATE TABLE IF NOT EXISTS working_blocks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    date TEXT NOT NULL,
+                    start_min INTEGER NOT NULL,
+                    end_min INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_wb_date ON working_blocks(date);
 
-            CREATE TABLE IF NOT EXISTS bookings (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                uid TEXT NOT NULL UNIQUE,
-                service_id INTEGER NOT NULL REFERENCES services(id),
-                service_name TEXT NOT NULL,
-                duration_min INTEGER NOT NULL,
-                price_rsd INTEGER NOT NULL,
-                date TEXT NOT NULL,
-                start_min INTEGER NOT NULL,
-                end_min INTEGER NOT NULL,
-                client_name TEXT NOT NULL,
-                client_phone TEXT NOT NULL,
-                client_telegram TEXT NOT NULL,
-                notes TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'confirmed',
-                created_at TEXT NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings(date);
+                CREATE TABLE IF NOT EXISTS bookings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    uid TEXT NOT NULL UNIQUE,
+                    service_id INTEGER NOT NULL REFERENCES services(id),
+                    service_name TEXT NOT NULL,
+                    duration_min INTEGER NOT NULL,
+                    price_rsd INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    start_min INTEGER NOT NULL,
+                    end_min INTEGER NOT NULL,
+                    client_name TEXT NOT NULL,
+                    client_phone TEXT NOT NULL,
+                    client_telegram TEXT NOT NULL,
+                    notes TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'confirmed',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_bookings_date ON bookings(date);
 
-            CREATE TABLE IF NOT EXISTS external_busy_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                date TEXT NOT NULL,
-                start_min INTEGER NOT NULL,
-                end_min INTEGER NOT NULL,
-                summary TEXT NOT NULL DEFAULT '',
-                uid TEXT NOT NULL DEFAULT ''
-            );
-            CREATE INDEX IF NOT EXISTS idx_ext_date ON external_busy_events(date);
+                CREATE TABLE IF NOT EXISTS external_busy_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    date TEXT NOT NULL,
+                    start_min INTEGER NOT NULL,
+                    end_min INTEGER NOT NULL,
+                    summary TEXT NOT NULL DEFAULT '',
+                    uid TEXT NOT NULL DEFAULT ''
+                );
+                CREATE INDEX IF NOT EXISTS idx_ext_date ON external_busy_events(date);
 
-            CREATE TABLE IF NOT EXISTS settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            );
-            """
-        )
+                CREATE TABLE IF NOT EXISTS settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                """
+            )
 
         count = conn.execute("SELECT COUNT(*) FROM services").fetchone()[0]
         if count == 0:
@@ -221,11 +361,13 @@ def init_db() -> None:
             "last_ical_sync": "",
             "timezone": DEFAULT_TZ,
         }
+        insert_setting_sql = (
+            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING"
+            if is_pg
+            else "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)"
+        )
         for k, v in defaults.items():
-            conn.execute(
-                "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
-                (k, v),
-            )
+            conn.execute(insert_setting_sql, (k, v))
 
         # Seed a default sample schedule for the next 7 days if working_blocks is empty
         # so the app is immediately testable out of the box.
@@ -450,7 +592,7 @@ def create_booking(
     created_at = datetime.now(get_tz(tz_name)).isoformat()
     end_min = start_min + duration_min
 
-    cur = conn.execute(
+    conn.execute(
         """
         INSERT INTO bookings (
             uid, service_id, service_name, duration_min, price_rsd,
@@ -474,5 +616,5 @@ def create_booking(
         ),
     )
     conn.commit()
-    row = conn.execute("SELECT * FROM bookings WHERE id = ?", (cur.lastrowid,)).fetchone()
+    row = conn.execute("SELECT * FROM bookings WHERE uid = ?", (uid,)).fetchone()
     return dict(row), None
