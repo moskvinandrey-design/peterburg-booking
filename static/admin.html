@@ -37,6 +37,7 @@
       <div class="admin-tabs">
         <button class="tab-btn active" data-tab="schedule">📅 Расписание</button>
         <button class="tab-btn" data-tab="duplicate">📋 Дублирование</button>
+        <button class="tab-btn" data-tab="report">📊 Отчёт</button>
         <button class="tab-btn" data-tab="sync">🔄 iPhone / Google Календарь</button>
         <button class="tab-btn" data-tab="settings">⚙️ Настройки</button>
         <a class="btn btn-outline btn-sm" href="/" target="_blank" style="margin-left:auto;">Открыть ссылку записи ↗</a>
@@ -120,6 +121,67 @@
           </label>
           <button class="btn btn-gold" type="submit">Применить дублирование</button>
         </form>
+      </div>
+
+      <!-- Tab: Report -->
+      <div id="tab-report" class="panel hidden">
+        <div class="panel-title" style="margin-bottom: 10px;">Отчёт по записям</div>
+        <p style="font-size: 0.84rem; color: var(--cream-muted); margin-bottom: 14px;">
+          Выберите период в календаре, чтобы посмотреть все записи клиентов и выгрузить их в таблицу (CSV / Excel).
+        </p>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+          <button class="btn btn-outline btn-sm" id="rep-today" type="button">Сегодня</button>
+          <button class="btn btn-outline btn-sm" id="rep-week" type="button">Эта неделя</button>
+          <button class="btn btn-outline btn-sm" id="rep-month" type="button">Этот месяц</button>
+        </div>
+
+        <form id="report-form" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 16px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="rep-start">С даты</label>
+            <input class="form-input" id="rep-start" type="date" required />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="rep-end">По дату</label>
+            <input class="form-input" id="rep-end" type="date" required />
+          </div>
+          <button class="btn btn-gold" type="submit">Показать отчёт</button>
+          <a class="btn btn-outline hidden" id="rep-export-btn" href="#" download>📥 Выгрузить в таблицу (.csv)</a>
+        </form>
+
+        <div id="report-results" class="hidden">
+          <div class="report-summary">
+            <div class="report-stat">
+              <div class="report-stat-label">Всего записей</div>
+              <div class="report-stat-val" id="rep-total-count">0</div>
+            </div>
+            <div class="report-stat">
+              <div class="report-stat-label">Общая сумма</div>
+              <div class="report-stat-val" id="rep-total-sum">0 дин</div>
+            </div>
+          </div>
+
+          <div class="report-table-wrap">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Дата</th>
+                  <th>Время</th>
+                  <th>Имя клиента</th>
+                  <th>Услуга</th>
+                  <th>Стоимость</th>
+                </tr>
+              </thead>
+              <tbody id="rep-tbody"></tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="4">Итого за период</td>
+                  <td id="rep-tfoot-sum">0 дин</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- Tab: Calendar Sync -->

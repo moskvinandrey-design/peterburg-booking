@@ -85,12 +85,186 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
     return;
   }
   document.getElementById("pin-input").value = "";
-  await checkAuth();
+  await // Report
+let reportInitialized = false;
+
+function formatPriceRsd(val) {
+  return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " дин";
+}
+
+function initReportDefaults() {
+  if (!reportInitialized) {
+    const now = new Date();
+    const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    document.getElementById("rep-start").value = toIsoDate(firstOfMonth);
+    document.getElementById("rep-end").value = toIsoDate(lastOfMonth);
+    reportInitialized = true;
+  }
+  loadReport();
+}
+
+async function loadReport() {
+  const start = document.getElementById("rep-start").value;
+  const end = document.getElementById("rep-end").value;
+  if (!start || !end) return;
+
+  const res = await fetch(`/api/admin/report?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+  if (res.status === 401) return checkAuth();
+  const data = await res.json();
+
+  document.getElementById("report-results").classList.remove("hidden");
+  document.getElementById("rep-total-count").textContent = data.count || 0;
+  document.getElementById("rep-total-sum").textContent = formatPriceRsd(data.total_rsd || 0);
+  document.getElementById("rep-tfoot-sum").textContent = formatPriceRsd(data.total_rsd || 0);
+
+  const exportBtn = document.getElementById("rep-export-btn");
+  exportBtn.href = `/api/admin/report.csv?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+  exportBtn.classList.remove("hidden");
+
+  const tbody = document.getElementById("rep-tbody");
+  tbody.innerHTML = "";
+  const items = data.bookings || [];
+  if (items.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--cream-muted); padding:18px;">За выбранный период записей не найдено.</td></tr>`;
+    return;
+  }
+
+  items.forEach((b) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${formatShortDay(b.date)}</td>
+      <td>${formatTime(b.start_min)} – ${formatTime(b.end_min)}</td>
+      <td>
+        <strong>${b.client_name}</strong><br/>
+        <span style="font-size:0.75rem; color:var(--cream-muted);">${b.client_phone} · ${b.client_telegram}</span>
+      </td>
+      <td>${b.service_name}</td>
+      <td style="white-space:nowrap; font-weight:700; color:var(--gold-light);">${formatPriceRsd(b.price_rsd)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById("report-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  loadReport();
+});
+
+document.getElementById("rep-today").addEventListener("click", () => {
+  const iso = toIsoDate(new Date());
+  document.getElementById("rep-start").value = iso;
+  document.getElementById("rep-end").value = iso;
+  loadReport();
+});
+
+document.getElementById("rep-week").addEventListener("click", () => {
+  const mon = getMonday(new Date());
+  document.getElementById("rep-start").value = mon;
+  document.getElementById("rep-end").value = addDays(mon, 6);
+  loadReport();
+});
+
+document.getElementById("rep-month").addEventListener("click", () => {
+  const now = new Date();
+  document.getElementById("rep-start").value = toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  document.getElementById("rep-end").value = toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  loadReport();
+});
+
+checkAuth();
 });
 
 document.getElementById("logout-btn").addEventListener("click", async () => {
   await fetch("/api/admin/logout", { method: "POST" });
-  await checkAuth();
+  await // Report
+let reportInitialized = false;
+
+function formatPriceRsd(val) {
+  return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " дин";
+}
+
+function initReportDefaults() {
+  if (!reportInitialized) {
+    const now = new Date();
+    const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    document.getElementById("rep-start").value = toIsoDate(firstOfMonth);
+    document.getElementById("rep-end").value = toIsoDate(lastOfMonth);
+    reportInitialized = true;
+  }
+  loadReport();
+}
+
+async function loadReport() {
+  const start = document.getElementById("rep-start").value;
+  const end = document.getElementById("rep-end").value;
+  if (!start || !end) return;
+
+  const res = await fetch(`/api/admin/report?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+  if (res.status === 401) return checkAuth();
+  const data = await res.json();
+
+  document.getElementById("report-results").classList.remove("hidden");
+  document.getElementById("rep-total-count").textContent = data.count || 0;
+  document.getElementById("rep-total-sum").textContent = formatPriceRsd(data.total_rsd || 0);
+  document.getElementById("rep-tfoot-sum").textContent = formatPriceRsd(data.total_rsd || 0);
+
+  const exportBtn = document.getElementById("rep-export-btn");
+  exportBtn.href = `/api/admin/report.csv?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+  exportBtn.classList.remove("hidden");
+
+  const tbody = document.getElementById("rep-tbody");
+  tbody.innerHTML = "";
+  const items = data.bookings || [];
+  if (items.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--cream-muted); padding:18px;">За выбранный период записей не найдено.</td></tr>`;
+    return;
+  }
+
+  items.forEach((b) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${formatShortDay(b.date)}</td>
+      <td>${formatTime(b.start_min)} – ${formatTime(b.end_min)}</td>
+      <td>
+        <strong>${b.client_name}</strong><br/>
+        <span style="font-size:0.75rem; color:var(--cream-muted);">${b.client_phone} · ${b.client_telegram}</span>
+      </td>
+      <td>${b.service_name}</td>
+      <td style="white-space:nowrap; font-weight:700; color:var(--gold-light);">${formatPriceRsd(b.price_rsd)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById("report-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  loadReport();
+});
+
+document.getElementById("rep-today").addEventListener("click", () => {
+  const iso = toIsoDate(new Date());
+  document.getElementById("rep-start").value = iso;
+  document.getElementById("rep-end").value = iso;
+  loadReport();
+});
+
+document.getElementById("rep-week").addEventListener("click", () => {
+  const mon = getMonday(new Date());
+  document.getElementById("rep-start").value = mon;
+  document.getElementById("rep-end").value = addDays(mon, 6);
+  loadReport();
+});
+
+document.getElementById("rep-month").addEventListener("click", () => {
+  const now = new Date();
+  document.getElementById("rep-start").value = toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  document.getElementById("rep-end").value = toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  loadReport();
+});
+
+checkAuth();
 });
 
 // Tabs
@@ -98,10 +272,11 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const target = btn.dataset.tab;
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    ["schedule", "duplicate", "sync", "settings"].forEach((t) => {
+    ["schedule", "duplicate", "report", "sync", "settings"].forEach((t) => {
       document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== target);
     });
     if (target === "sync") loadSyncSettings();
+    if (target === "report") initReportDefaults();
   });
 });
 
@@ -114,7 +289,94 @@ async function initAdminData() {
 async function loadSchedule() {
   const { startDate, viewDays } = adminState;
   const res = await fetch(`/api/admin/schedule?start=${startDate}&days=${viewDays}`);
+  if (res.status === 401) return // Report
+let reportInitialized = false;
+
+function formatPriceRsd(val) {
+  return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " дин";
+}
+
+function initReportDefaults() {
+  if (!reportInitialized) {
+    const now = new Date();
+    const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    document.getElementById("rep-start").value = toIsoDate(firstOfMonth);
+    document.getElementById("rep-end").value = toIsoDate(lastOfMonth);
+    reportInitialized = true;
+  }
+  loadReport();
+}
+
+async function loadReport() {
+  const start = document.getElementById("rep-start").value;
+  const end = document.getElementById("rep-end").value;
+  if (!start || !end) return;
+
+  const res = await fetch(`/api/admin/report?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
   if (res.status === 401) return checkAuth();
+  const data = await res.json();
+
+  document.getElementById("report-results").classList.remove("hidden");
+  document.getElementById("rep-total-count").textContent = data.count || 0;
+  document.getElementById("rep-total-sum").textContent = formatPriceRsd(data.total_rsd || 0);
+  document.getElementById("rep-tfoot-sum").textContent = formatPriceRsd(data.total_rsd || 0);
+
+  const exportBtn = document.getElementById("rep-export-btn");
+  exportBtn.href = `/api/admin/report.csv?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+  exportBtn.classList.remove("hidden");
+
+  const tbody = document.getElementById("rep-tbody");
+  tbody.innerHTML = "";
+  const items = data.bookings || [];
+  if (items.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--cream-muted); padding:18px;">За выбранный период записей не найдено.</td></tr>`;
+    return;
+  }
+
+  items.forEach((b) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${formatShortDay(b.date)}</td>
+      <td>${formatTime(b.start_min)} – ${formatTime(b.end_min)}</td>
+      <td>
+        <strong>${b.client_name}</strong><br/>
+        <span style="font-size:0.75rem; color:var(--cream-muted);">${b.client_phone} · ${b.client_telegram}</span>
+      </td>
+      <td>${b.service_name}</td>
+      <td style="white-space:nowrap; font-weight:700; color:var(--gold-light);">${formatPriceRsd(b.price_rsd)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById("report-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  loadReport();
+});
+
+document.getElementById("rep-today").addEventListener("click", () => {
+  const iso = toIsoDate(new Date());
+  document.getElementById("rep-start").value = iso;
+  document.getElementById("rep-end").value = iso;
+  loadReport();
+});
+
+document.getElementById("rep-week").addEventListener("click", () => {
+  const mon = getMonday(new Date());
+  document.getElementById("rep-start").value = mon;
+  document.getElementById("rep-end").value = addDays(mon, 6);
+  loadReport();
+});
+
+document.getElementById("rep-month").addEventListener("click", () => {
+  const now = new Date();
+  document.getElementById("rep-start").value = toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  document.getElementById("rep-end").value = toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  loadReport();
+});
+
+checkAuth();
   adminState.schedule = await res.json();
   renderScheduleGrid();
 }
@@ -471,6 +733,93 @@ document.getElementById("pin-form").addEventListener("submit", async (e) => {
   }
   document.getElementById("new-pin").value = "";
   showBanner("pin-status", "PIN-код успешно изменён!");
+});
+
+// Report
+let reportInitialized = false;
+
+function formatPriceRsd(val) {
+  return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " дин";
+}
+
+function initReportDefaults() {
+  if (!reportInitialized) {
+    const now = new Date();
+    const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    document.getElementById("rep-start").value = toIsoDate(firstOfMonth);
+    document.getElementById("rep-end").value = toIsoDate(lastOfMonth);
+    reportInitialized = true;
+  }
+  loadReport();
+}
+
+async function loadReport() {
+  const start = document.getElementById("rep-start").value;
+  const end = document.getElementById("rep-end").value;
+  if (!start || !end) return;
+
+  const res = await fetch(`/api/admin/report?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+  if (res.status === 401) return checkAuth();
+  const data = await res.json();
+
+  document.getElementById("report-results").classList.remove("hidden");
+  document.getElementById("rep-total-count").textContent = data.count || 0;
+  document.getElementById("rep-total-sum").textContent = formatPriceRsd(data.total_rsd || 0);
+  document.getElementById("rep-tfoot-sum").textContent = formatPriceRsd(data.total_rsd || 0);
+
+  const exportBtn = document.getElementById("rep-export-btn");
+  exportBtn.href = `/api/admin/report.csv?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+  exportBtn.classList.remove("hidden");
+
+  const tbody = document.getElementById("rep-tbody");
+  tbody.innerHTML = "";
+  const items = data.bookings || [];
+  if (items.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--cream-muted); padding:18px;">За выбранный период записей не найдено.</td></tr>`;
+    return;
+  }
+
+  items.forEach((b) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${formatShortDay(b.date)}</td>
+      <td>${formatTime(b.start_min)} – ${formatTime(b.end_min)}</td>
+      <td>
+        <strong>${b.client_name}</strong><br/>
+        <span style="font-size:0.75rem; color:var(--cream-muted);">${b.client_phone} · ${b.client_telegram}</span>
+      </td>
+      <td>${b.service_name}</td>
+      <td style="white-space:nowrap; font-weight:700; color:var(--gold-light);">${formatPriceRsd(b.price_rsd)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById("report-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  loadReport();
+});
+
+document.getElementById("rep-today").addEventListener("click", () => {
+  const iso = toIsoDate(new Date());
+  document.getElementById("rep-start").value = iso;
+  document.getElementById("rep-end").value = iso;
+  loadReport();
+});
+
+document.getElementById("rep-week").addEventListener("click", () => {
+  const mon = getMonday(new Date());
+  document.getElementById("rep-start").value = mon;
+  document.getElementById("rep-end").value = addDays(mon, 6);
+  loadReport();
+});
+
+document.getElementById("rep-month").addEventListener("click", () => {
+  const now = new Date();
+  document.getElementById("rep-start").value = toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+  document.getElementById("rep-end").value = toIsoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  loadReport();
 });
 
 checkAuth();
