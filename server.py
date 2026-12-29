@@ -112,8 +112,14 @@ class BookingHandler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = parse_qs(parsed.query)
 
-        if path == "/" or path == "/index.html":
+        if path in ("/", "/index.html", "/ru", "/ru/"):
             self._serve_file("index.html")
+            return
+        if path in ("/en", "/en/", "/index-en.html"):
+            self._serve_file("index-en.html")
+            return
+        if path in ("/sr", "/sr/", "/index-sr.html"):
+            self._serve_file("index-sr.html")
             return
         if path == "/admin" or path == "/admin.html":
             self._serve_file("admin.html")
