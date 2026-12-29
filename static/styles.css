@@ -64,6 +64,24 @@ body {
   pointer-events: none;
 }
 
+.brand-header--logo {
+  padding: 10px 10px 14px;
+  background: #063829;
+}
+
+.brand-header--logo::after {
+  display: none;
+}
+
+.brand-logo {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 10px;
+}
+
 .brand-title {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-size: 2.2rem;
