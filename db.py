@@ -260,6 +260,7 @@ def init_db() -> None:
                     client_phone TEXT NOT NULL,
                     client_telegram TEXT NOT NULL,
                     notes TEXT NOT NULL DEFAULT '',
+                    marketing_opt_in INTEGER NOT NULL DEFAULT 0,
                     status TEXT NOT NULL DEFAULT 'confirmed',
                     created_at TEXT NOT NULL
                 )
@@ -322,6 +323,7 @@ def init_db() -> None:
                     client_phone TEXT NOT NULL,
                     client_telegram TEXT NOT NULL,
                     notes TEXT NOT NULL DEFAULT '',
+                    marketing_opt_in INTEGER NOT NULL DEFAULT 0,
                     status TEXT NOT NULL DEFAULT 'confirmed',
                     created_at TEXT NOT NULL
                 );
@@ -343,6 +345,15 @@ def init_db() -> None:
                 );
                 """
             )
+
+        if is_pg:
+            conn.execute(
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS marketing_opt_in INTEGER NOT NULL DEFAULT 0"
+            )
+        else:
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(bookings)").fetchall()]
+            if "marketing_opt_in" not in cols:
+                conn.execute("ALTER TABLE bookings ADD COLUMN marketing_opt_in INTEGER NOT NULL DEFAULT 0")
 
         count = conn.execute("SELECT COUNT(*) FROM services").fetchone()[0]
         if count == 0:
@@ -575,6 +586,7 @@ def create_booking(
     client_name: str,
     client_phone: str,
     client_telegram: str,
+    marketing_opt_in: bool = False,
 ) -> tuple[dict | None, str | None]:
     service = conn.execute(
         "SELECT * FROM services WHERE id = ? AND active = 1", (service_id,)
@@ -597,8 +609,8 @@ def create_booking(
         INSERT INTO bookings (
             uid, service_id, service_name, duration_min, price_rsd,
             date, start_min, end_min, client_name, client_phone, client_telegram,
-            status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?)
+            marketing_opt_in, status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?)
         """,
         (
             uid,
@@ -612,6 +624,7 @@ def create_booking(
             client_name.strip(),
             client_phone.strip(),
             client_telegram.strip(),
+            1 if marketing_opt_in else 0,
             created_at,
         ),
     )

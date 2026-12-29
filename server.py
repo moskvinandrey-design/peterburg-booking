@@ -122,6 +122,9 @@ class BookingHandler(BaseHTTPRequestHandler):
         if path in ("/sr", "/sr/", "/index-sr.html"):
             self._serve_file("index-sr.html")
             return
+        if path in ("/privacy", "/privacy/"):
+            self._serve_file("privacy.html")
+            return
         if path == "/admin" or path == "/admin.html":
             self._serve_file("admin.html")
             return
@@ -415,6 +418,7 @@ class BookingHandler(BaseHTTPRequestHandler):
             client_name = str(body.get("client_name", "")).strip()
             client_phone = str(body.get("client_phone", "")).strip()
             client_telegram = str(body.get("client_telegram", "")).strip()
+            marketing_opt_in = bool(body.get("marketing_opt_in", False))
 
             if len(client_name) < 2:
                 self._send_json(400, {"error": "Укажите ваше имя"})
@@ -429,7 +433,14 @@ class BookingHandler(BaseHTTPRequestHandler):
             conn = db.get_conn()
             try:
                 booking, err = db.create_booking(
-                    conn, service_id, target_date, start_min, client_name, client_phone, client_telegram
+                    conn,
+                    service_id,
+                    target_date,
+                    start_min,
+                    client_name,
+                    client_phone,
+                    client_telegram,
+                    marketing_opt_in,
                 )
                 if err:
                     self._send_json(409, {"error": err})
