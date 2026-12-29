@@ -122,8 +122,14 @@ class BookingHandler(BaseHTTPRequestHandler):
         if path in ("/sr", "/sr/", "/index-sr.html"):
             self._serve_file("index-sr.html")
             return
-        if path in ("/privacy", "/privacy/"):
+        if path in ("/privacy", "/privacy/", "/privacy/sr", "/privacy/sr/"):
             self._serve_file("privacy.html")
+            return
+        if path in ("/privacy/ru", "/privacy/ru/"):
+            self._serve_file("privacy-ru.html")
+            return
+        if path in ("/privacy/en", "/privacy/en/"):
+            self._serve_file("privacy-en.html")
             return
         if path == "/admin" or path == "/admin.html":
             self._serve_file("admin.html")
