@@ -1,7 +1,6 @@
 import re
 import urllib.request
 from datetime import date, datetime, time, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 import db
 
@@ -85,7 +84,7 @@ def _unfold_ics_lines(raw_text: str) -> list[str]:
 def _parse_ics_datetime(prop_name: str, value: str, default_tz) -> tuple[datetime | None, bool]:
     """Return (datetime in default_tz, is_all_day)."""
     value = value.strip()
-    if "VALUE=DATE" in prop_name or (len(value) == 8 and value.isdigit()):
+    if "VALUE=DATE" in prop_name.upper() or (len(value) == 8 and value.isdigit()):
         try:
             d = datetime.strptime(value[:8], "%Y%m%d").date()
             return datetime.combine(d, time(0, 0), tzinfo=default_tz), True
@@ -102,7 +101,7 @@ def _parse_ics_datetime(prop_name: str, value: str, default_tz) -> tuple[datetim
     if is_utc:
         return naive.replace(tzinfo=timezone.utc).astimezone(default_tz), False
 
-    tz_match = re.search(r"TZID=([^:;]+)", prop_name)
+    tz_match = re.search(r'TZID="?([^":;]+)"?', prop_name)
     if tz_match:
         try:
             src_tz = db.get_tz(tz_match.group(1))
@@ -110,6 +109,81 @@ def _parse_ics_datetime(prop_name: str, value: str, default_tz) -> tuple[datetim
         except Exception:
             pass
     return naive.replace(tzinfo=default_tz), False
+
+
+_WEEKDAY_MAP = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
+
+
+def _expand_occurrences(
+    start_dt: datetime, end_dt: datetime, rrule_str: str | None, win_start: date, win_end: date, tz
+) -> list[tuple[datetime, datetime]]:
+    if not rrule_str:
+        return [(start_dt, end_dt)]
+
+    parts = {}
+    for item in rrule_str.split(";"):
+        if "=" in item:
+            k, v = item.split("=", 1)
+            parts[k.upper()] = v.upper()
+
+    freq = parts.get("FREQ")
+    if freq not in ("DAILY", "WEEKLY", "MONTHLY"):
+        return [(start_dt, end_dt)]
+
+    interval = max(1, int(parts.get("INTERVAL", "1") or "1"))
+    max_count = int(parts["COUNT"]) if parts.get("COUNT", "").isdigit() else None
+    until_dt = None
+    if "UNTIL" in parts:
+        u_dt, _ = _parse_ics_datetime("", parts["UNTIL"], tz)
+        until_dt = u_dt
+
+    byday = [_WEEKDAY_MAP[d[-2:]] for d in parts.get("BYDAY", "").split(",") if d[-2:] in _WEEKDAY_MAP]
+    duration = end_dt - start_dt
+    occurrences: list[tuple[datetime, datetime]] = []
+
+    cur = start_dt
+    generated = 0
+    limit_dt = datetime.combine(win_end + timedelta(days=1), time(0, 0), tzinfo=tz)
+    if until_dt and until_dt < limit_dt:
+        limit_dt = until_dt + timedelta(seconds=1)
+
+    for _ in range(1500):
+        if cur >= limit_dt:
+            break
+        if max_count is not None and generated >= max_count:
+            break
+
+        if freq == "WEEKLY" and byday:
+            week_start = cur - timedelta(days=cur.weekday())
+            for wd in sorted(byday):
+                cand = week_start + timedelta(days=wd)
+                cand = cand.replace(hour=cur.hour, minute=cur.minute, second=cur.second)
+                if cand < start_dt:
+                    continue
+                if cand >= limit_dt:
+                    break
+                if max_count is not None and generated >= max_count:
+                    break
+                generated += 1
+                if cand.date() >= win_start - timedelta(days=1):
+                    occurrences.append((cand, cand + duration))
+            cur = cur + timedelta(weeks=interval)
+        else:
+            generated += 1
+            if cur.date() >= win_start - timedelta(days=1):
+                occurrences.append((cur, cur + duration))
+            if freq == "DAILY":
+                cur = cur + timedelta(days=interval)
+            elif freq == "WEEKLY":
+                cur = cur + timedelta(weeks=interval)
+            elif freq == "MONTHLY":
+                month = cur.month - 1 + interval
+                year = cur.year + month // 12
+                month = month % 12 + 1
+                day = min(cur.day, 28)
+                cur = cur.replace(year=year, month=month, day=day)
+
+    return occurrences
 
 
 def sync_external_ical(conn, url: str) -> dict:
@@ -120,13 +194,25 @@ def sync_external_ical(conn, url: str) -> dict:
     if not url.startswith(("http://", "https://")):
         raise ValueError("URL должен начинаться с https://, http:// или webcal://")
 
-    req = urllib.request.Request(url, headers={"User-Agent": "PeterburgBooking/1.0"})
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "PeterburgBooking/1.0",
+            "Accept": "text/calendar, text/plain, */*",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
         raw = resp.read().decode("utf-8", errors="replace")
+
+    if "BEGIN:VCALENDAR" not in raw:
+        raise ValueError(
+            "По этой ссылке не найден .ics-календарь. Убедитесь, что календарь открыт для доступа по ссылке (в iPhone: Календарь → (i) → Публичный календарь; в Google: Настройки → Секретный адрес в формате iCal)."
+        )
 
     tz_name = db.get_setting(conn, "timezone", db.DEFAULT_TZ)
     tz = db.get_tz(tz_name)
     today = datetime.now(tz).date()
+    horizon_start = today - timedelta(days=1)
     horizon_end = today + timedelta(days=90)
 
     lines = _unfold_ics_lines(raw)
@@ -152,6 +238,8 @@ def sync_external_ical(conn, url: str) -> dict:
                 dt, _ = _parse_ics_datetime(prop, val, tz)
                 if dt:
                     current["dtend"] = dt
+            elif prop_upper == "RRULE":
+                current["rrule"] = val.strip()
             elif prop_upper == "SUMMARY":
                 current["summary"] = val.strip()
             elif prop_upper == "UID":
@@ -161,48 +249,54 @@ def sync_external_ical(conn, url: str) -> dict:
     inserted = 0
 
     for ev in events:
-        start_dt: datetime = ev["dtstart"]
-        end_dt: datetime = ev.get("dtend") or (
-            start_dt + timedelta(days=1) if ev.get("all_day") else start_dt + timedelta(minutes=60)
-        )
-        if end_dt <= start_dt:
-            continue
-
-        # Skip events from our own feed to avoid self-duplication
         uid = ev.get("uid", "")
         if uid.endswith("@peterburg-subotica"):
             continue
 
-        cur_day = max(start_dt.date(), today - timedelta(days=1))
-        last_day = min((end_dt - timedelta(seconds=1)).date(), horizon_end)
+        base_start: datetime = ev["dtstart"]
+        base_end: datetime = ev.get("dtend") or (
+            base_start + timedelta(days=1) if ev.get("all_day") else base_start + timedelta(minutes=60)
+        )
+        if base_end <= base_start:
+            continue
 
-        while cur_day <= last_day:
-            day_start = datetime.combine(cur_day, time(0, 0), tzinfo=tz)
-            day_end = day_start + timedelta(days=1)
-            seg_start = max(start_dt, day_start)
-            seg_end = min(end_dt, day_end)
-            if seg_end > seg_start:
-                s_min = int((seg_start - day_start).total_seconds() // 60)
-                e_min = int((seg_end - day_start).total_seconds() // 60)
-                if e_min > s_min:
-                    conn.execute(
-                        """
-                        INSERT INTO external_busy_events (date, start_min, end_min, summary, uid)
-                        VALUES (?, ?, ?, ?, ?)
-                        """,
-                        (
-                            cur_day.isoformat(),
-                            s_min,
-                            e_min,
-                            ev.get("summary", "Занято (внешний календарь)"),
-                            uid,
-                        ),
-                    )
-                    inserted += 1
-            cur_day += timedelta(days=1)
+        for occ_start, occ_end in _expand_occurrences(
+            base_start, base_end, ev.get("rrule"), horizon_start, horizon_end, tz
+        ):
+            cur_day = max(occ_start.date(), horizon_start)
+            last_day = min((occ_end - timedelta(seconds=1)).date(), horizon_end)
+
+            while cur_day <= last_day:
+                day_start = datetime.combine(cur_day, time(0, 0), tzinfo=tz)
+                day_end = day_start + timedelta(days=1)
+                seg_start = max(occ_start, day_start)
+                seg_end = min(occ_end, day_end)
+                if seg_end > seg_start:
+                    s_min = int((seg_start - day_start).total_seconds() // 60)
+                    e_min = int((seg_end - day_start).total_seconds() // 60)
+                    if e_min > s_min:
+                        conn.execute(
+                            """
+                            INSERT INTO external_busy_events (date, start_min, end_min, summary, uid)
+                            VALUES (?, ?, ?, ?, ?)
+                            """,
+                            (
+                                cur_day.isoformat(),
+                                s_min,
+                                e_min,
+                                ev.get("summary", "Занято (внешний календарь)"),
+                                uid,
+                            ),
+                        )
+                        inserted += 1
+                cur_day += timedelta(days=1)
 
     now_iso = datetime.now(tz).isoformat()
     db.set_setting(conn, "external_ical_url", url)
     db.set_setting(conn, "last_ical_sync", now_iso)
     conn.commit()
-    return {"synced_segments": inserted, "last_sync": now_iso}
+    return {
+        "synced_segments": inserted,
+        "total_events_in_feed": len(events),
+        "last_sync": now_iso,
+    }
