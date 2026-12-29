@@ -1,6 +1,6 @@
 const adminState = {
-  startDate: getMonday(new Date()),
-  viewDays: 7,
+  startDate: toIsoDate(new Date()),
+  viewDays: 1,
   paintMode: "browse", // "browse", "work", or "off"
   schedule: { working_blocks: [], bookings: [], external_busy: [] },
   dragging: false,
