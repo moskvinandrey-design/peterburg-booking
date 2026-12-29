@@ -288,6 +288,108 @@ class BookingHandler(BaseHTTPRequestHandler):
                 conn.close()
             return
 
+        if path == "/api/admin/report":
+            if not self._is_admin():
+                self._send_json(401, {"error": "Требуется авторизация"})
+                return
+            try:
+                start_str = qs.get("start", [date.today().isoformat()])[0]
+                end_str = qs.get("end", [date.today().isoformat()])[0]
+                date.fromisoformat(start_str)
+                date.fromisoformat(end_str)
+            except ValueError:
+                self._send_json(400, {"error": "Некорректный период дат"})
+                return
+            conn = db.get_conn()
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT id, date, start_min, end_min, client_name, client_phone, client_telegram,
+                           service_name, duration_min, price_rsd, created_at
+                    FROM bookings
+                    WHERE date BETWEEN ? AND ? AND status = 'confirmed'
+                    ORDER BY date ASC, start_min ASC
+                    """,
+                    (start_str, end_str),
+                ).fetchall()
+                items = [dict(r) for r in rows]
+                total_rsd = sum(item["price_rsd"] for item in items)
+                self._send_json(
+                    200,
+                    {
+                        "start": start_str,
+                        "end": end_str,
+                        "count": len(items),
+                        "total_rsd": total_rsd,
+                        "bookings": items,
+                    },
+                )
+            finally:
+                conn.close()
+            return
+
+        if path == "/api/admin/report.csv":
+            if not self._is_admin():
+                self._send_json(401, {"error": "Требуется авторизация"})
+                return
+            try:
+                start_str = qs.get("start", [date.today().isoformat()])[0]
+                end_str = qs.get("end", [date.today().isoformat()])[0]
+                date.fromisoformat(start_str)
+                date.fromisoformat(end_str)
+            except ValueError:
+                self._send_json(400, {"error": "Некорректный период дат"})
+                return
+            conn = db.get_conn()
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT date, start_min, end_min, client_name, client_phone, client_telegram,
+                           service_name, price_rsd
+                    FROM bookings
+                    WHERE date BETWEEN ? AND ? AND status = 'confirmed'
+                    ORDER BY date ASC, start_min ASC
+                    """,
+                    (start_str, end_str),
+                ).fetchall()
+
+                def fmt_t(m: int) -> str:
+                    return f"{m // 60:02d}:{m % 60:02d}"
+
+                def csv_cell(val: object) -> str:
+                    s = str(val).replace('"', '""')
+                    return f'"{s}"'
+
+                lines = ["\ufeffДата;Время;Имя клиента;Телефон;Telegram;Услуга;Стоимость (дин)"]
+                total = 0
+                for r in rows:
+                    total += r["price_rsd"]
+                    time_range = f"{fmt_t(r['start_min'])} - {fmt_t(r['end_min'])}"
+                    lines.append(
+                        ";".join(
+                            [
+                                csv_cell(r["date"]),
+                                csv_cell(time_range),
+                                csv_cell(r["client_name"]),
+                                csv_cell(r["client_phone"]),
+                                csv_cell(r["client_telegram"]),
+                                csv_cell(r["service_name"]),
+                                str(r["price_rsd"]),
+                            ]
+                        )
+                    )
+                lines.append(f'"ИТОГО";"";"";"";"";"Записей: {len(rows)}";{total}')
+                csv_text = "\r\n".join(lines)
+                self._send_text(
+                    200,
+                    csv_text,
+                    "text/csv; charset=utf-8",
+                    filename=f"peterburg-report-{start_str}-to-{end_str}.csv",
+                )
+            finally:
+                conn.close()
+            return
+
         self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
     def do_POST(self) -> None:
