@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peterburg — Онлайн-запись на стрижку</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="brand-header">
+      <div class="brand-title">PETERBURG</div>
+      <div class="brand-sub">— BUTIK ZA ŠIŠANJE —</div>
+      <div class="brand-address">📍 Браће Радић 12, Суботица</div>
+    </header>
+
+    <div class="stepper" id="stepper">
+      <div class="step-pill active" data-step="1">1. Услуга</div>
+      <div class="step-pill" data-step="2">2. Дата и время</div>
+      <div class="step-pill" data-step="3">3. Контакты</div>
+    </div>
+
+    <!-- Step 1: Services -->
+    <section id="step-1">
+      <div id="services-container">
+        <div class="panel" style="text-align:center; color: var(--cream-muted);">Загрузка прайс-листа...</div>
+      </div>
+    </section>
+
+    <!-- Step 2: Calendar & 30-min Slots -->
+    <section id="step-2" class="hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Выберите дату и время</div>
+          <button class="btn btn-outline btn-sm" id="back-to-services">← Услуги</button>
+        </div>
+
+        <div class="selected-summary" id="summary-step-2"></div>
+
+        <div class="cal-nav">
+          <button class="btn btn-outline btn-sm" id="prev-month">‹</button>
+          <div class="cal-month-label" id="cal-month-label"></div>
+          <button class="btn btn-outline btn-sm" id="next-month">›</button>
+        </div>
+
+        <div class="cal-weekdays">
+          <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+        </div>
+        <div class="cal-grid" id="cal-grid"></div>
+
+        <div class="slots-section hidden" id="slots-section">
+          <div class="slots-title" id="slots-title">Доступные окна:</div>
+          <div class="slots-grid" id="slots-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 3: Client Form -->
+    <section id="step-3" class="hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Ваши данные</div>
+          <button class="btn btn-outline btn-sm" id="back-to-calendar">← Время</button>
+        </div>
+
+        <div class="selected-summary" id="summary-step-3"></div>
+        <div id="booking-error" class="error-banner hidden"></div>
+
+        <form id="booking-form">
+          <div class="form-group">
+            <label class="form-label" for="client-name">Имя *</label>
+            <input class="form-input" id="client-name" type="text" required placeholder="Например: Алексей" autocomplete="name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="client-phone">Контактный телефон *</label>
+            <input class="form-input" id="client-phone" type="tel" required placeholder="+381 60 123 4567" autocomplete="tel" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="client-telegram">Telegram *</label>
+            <input class="form-input" id="client-telegram" type="text" required placeholder="@username или номер телефона" />
+          </div>
+          <button class="btn btn-gold btn-full" type="submit" id="submit-booking">Подтвердить запись</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Step 4: Confirmation -->
+    <section id="step-4" class="hidden">
+      <div class="panel" style="text-align: center;">
+        <div style="font-size: 2.2rem; margin-bottom: 6px;">✦</div>
+        <div class="panel-title" style="margin-bottom: 8px;">Вы успешно записаны!</div>
+        <p style="font-size: 0.88rem; color: var(--cream-muted); margin-bottom: 16px;">
+          Ждём вас в Peterburg — Butik za šišanje
+        </p>
+
+        <div class="selected-summary" id="confirmation-details" style="flex-direction: column; align-items: flex-start; text-align: left; gap: 6px;"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px;">
+          <a class="btn btn-gold btn-full" id="download-ics-btn" href="#">📅 Добавить в Apple / iPhone Календарь</a>
+          <a class="btn btn-outline btn-full" id="google-cal-btn" href="#" target="_blank" rel="noopener">📆 Добавить в Google Календарь</a>
+          <button class="btn btn-outline btn-full" id="new-booking-btn" type="button">Записаться ещё раз</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/booking.js"></script>
+</body>
+</html>

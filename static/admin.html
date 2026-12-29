@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peterburg — Кабинет мастера</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell app-shell--wide">
+    <header class="brand-header" style="padding: 14px 16px;">
+      <div class="brand-title" style="font-size: 1.7rem;">PETERBURG — КАБИНЕТ МАСТЕРА</div>
+      <div class="brand-sub">Управление расписанием и синхронизация</div>
+    </header>
+
+    <!-- Login View -->
+    <section id="login-view" class="panel" style="max-width: 400px; margin: 28px auto;">
+      <div class="panel-title" style="margin-bottom: 12px; text-align: center;">Вход для мастера</div>
+      <div id="login-error" class="error-banner hidden"></div>
+      <form id="login-form">
+        <div class="form-group">
+          <label class="form-label" for="pin-input">PIN-код</label>
+          <input class="form-input" id="pin-input" type="password" inputmode="numeric" placeholder="По умолчанию: 1234" required />
+        </div>
+        <button class="btn btn-gold btn-full" type="submit">Войти</button>
+      </form>
+      <div style="text-align:center; margin-top: 12px;">
+        <a href="/" style="color: var(--gold-light); font-size: 0.85rem;">← Перейти к клиентской записи</a>
+      </div>
+    </section>
+
+    <!-- Admin App -->
+    <section id="admin-view" class="hidden">
+      <div class="admin-tabs">
+        <button class="tab-btn active" data-tab="schedule">📅 Расписание</button>
+        <button class="tab-btn" data-tab="duplicate">📋 Дублирование</button>
+        <button class="tab-btn" data-tab="sync">🔄 iPhone / Google Календарь</button>
+        <button class="tab-btn" data-tab="settings">⚙️ Настройки</button>
+        <a class="btn btn-outline btn-sm" href="/" target="_blank" style="margin-left:auto;">Открыть ссылку записи ↗</a>
+        <button class="btn btn-outline btn-sm" id="logout-btn" type="button">Выйти</button>
+      </div>
+
+      <!-- Tab: Schedule -->
+      <div id="tab-schedule" class="panel">
+        <div class="admin-toolbar">
+          <div class="toolbar-group">
+            <button class="btn btn-outline btn-sm" id="prev-period">‹ Назад</button>
+            <button class="btn btn-outline btn-sm" id="today-btn">Сегодня</button>
+            <button class="btn btn-outline btn-sm" id="next-period">Вперёд ›</button>
+            <strong id="period-label" style="color: var(--gold-light); margin-left: 4px;"></strong>
+          </div>
+
+          <div class="toolbar-group">
+            <div class="mode-toggle" title="Режим выделения мышью или пальцем">
+              <button type="button" class="mode-btn active-work" id="mode-work">✓ Рабочее время</button>
+              <button type="button" class="mode-btn" id="mode-off">✕ Нерабочее</button>
+            </div>
+            <div class="mode-toggle">
+              <button type="button" class="mode-btn active-work" id="view-week">Неделя</button>
+              <button type="button" class="mode-btn" id="view-day">День</button>
+            </div>
+          </div>
+        </div>
+
+        <p style="font-size: 0.8rem; color: var(--cream-muted); margin-bottom: 10px;">
+          Проведите мышью или пальцем по сетке времени, чтобы выделить диапазон и сделать его рабочим или нерабочим. Нажмите на золотую запись клиента, чтобы посмотреть контакты.
+        </p>
+
+        <div class="schedule-scroll" id="schedule-scroll">
+          <div class="schedule-grid" id="schedule-grid"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Duplicate -->
+      <div id="tab-duplicate" class="panel hidden">
+        <div class="panel-title" style="margin-bottom: 10px;">Дублирование расписания</div>
+        <p style="font-size: 0.85rem; color: var(--cream-muted); margin-bottom: 14px;">
+          Скопируйте уже настроенный день или неделю на следующую неделю, весь следующий месяц или произвольный период. Любой конкретный день после этого можно точечно поправить на сетке.
+        </p>
+
+        <div id="dup-status" class="hidden"></div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;">
+          <button class="btn btn-gold btn-sm" id="quick-dup-week" type="button">Текущая неделя → Следующая неделя</button>
+          <button class="btn btn-gold btn-sm" id="quick-dup-month" type="button">Текущая неделя → Весь следующий месяц (30 дней)</button>
+          <button class="btn btn-outline btn-sm" id="quick-dup-day-week" type="button">Выбранный день → На 7 дней вперёд</button>
+        </div>
+
+        <form id="dup-form" style="max-width: 480px;">
+          <div class="form-group">
+            <label class="form-label" for="dup-src-start">Начало образца (откуда копируем)</label>
+            <input class="form-input" id="dup-src-start" type="date" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="dup-src-days">Сколько дней в образце</label>
+            <select class="form-input" id="dup-src-days">
+              <option value="1">1 день (повторять этот день)</option>
+              <option value="7" selected>7 дней (повторять недельное расписание)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="dup-tgt-start">Начало целевого периода (куда копируем)</label>
+            <input class="form-input" id="dup-tgt-start" type="date" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="dup-tgt-days">На сколько дней применить</label>
+            <select class="form-input" id="dup-tgt-days">
+              <option value="7">На 1 неделю (7 дней)</option>
+              <option value="14">На 2 недели (14 дней)</option>
+              <option value="30" selected>На 1 месяц (30 дней)</option>
+              <option value="60">На 2 месяца (60 дней)</option>
+            </select>
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; margin-bottom:14px; cursor:pointer;">
+            <input type="checkbox" id="dup-overwrite" checked />
+            Перезаписать дни, где уже было настроено время
+          </label>
+          <button class="btn btn-gold" type="submit">Применить дублирование</button>
+        </form>
+      </div>
+
+      <!-- Tab: Calendar Sync -->
+      <div id="tab-sync" class="panel hidden">
+        <div class="panel-title" style="margin-bottom: 10px;">Синхронизация с iPhone и Google Календарём</div>
+        <div id="sync-status" class="hidden"></div>
+
+        <div style="margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid rgba(214,178,94,0.2);">
+          <h3 style="color: var(--gold-light); font-size: 1rem; margin-bottom: 6px;">1. Ваши записи → в Календарь iPhone / Google</h3>
+          <p style="font-size: 0.84rem; color: var(--cream-muted); margin-bottom: 10px;">
+            Подпишитесь на эту ссылку в приложении «Календарь» на iPhone или в Google Календаре, чтобы все новые записи клиентов появлялись у вас автоматически:
+          </p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+            <input class="form-input" id="feed-url-input" type="text" readonly style="flex: 1; min-width: 220px;" />
+            <button class="btn btn-gold btn-sm" id="copy-feed-btn" type="button">Копировать</button>
+            <a class="btn btn-outline btn-sm" id="webcal-btn" href="#">Открыть на iPhone</a>
+          </div>
+          <div style="font-size: 0.78rem; color: var(--cream-muted); line-height: 1.5;">
+            <strong>iPhone:</strong> Настройки → Календарь → Учётные записи → Новая → Другое → Подписной календарь → вставьте ссылку.<br/>
+            <strong>Google Календарь:</strong> Другие календари (+) → Добавить по URL → вставьте ссылку.
+          </div>
+          <button class="btn btn-outline btn-sm" id="regen-token-btn" type="button" style="margin-top: 10px;">Обновить секретную ссылку</button>
+        </div>
+
+        <div>
+          <h3 style="color: var(--gold-light); font-size: 1rem; margin-bottom: 6px;">2. Личный Календарь iPhone / Google → блокировка окон</h3>
+          <p style="font-size: 0.84rem; color: var(--cream-muted); margin-bottom: 10px;">
+            Вставьте приватную iCal (.ics) ссылку вашего личного календаря (iCloud или Google), чтобы ваши личные дела автоматически закрывали эти часы для записи клиентов:
+          </p>
+          <form id="sync-ical-form" style="max-width: 560px;">
+            <div class="form-group">
+              <label class="form-label" for="ext-ical-url">Ссылка на внешний календарь (.ics или webcal://)</label>
+              <input class="form-input" id="ext-ical-url" type="url" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <button class="btn btn-gold btn-sm" type="submit">Сохранить и синхронизировать</button>
+              <span id="last-sync-label" style="font-size: 0.78rem; color: var(--cream-muted);"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Tab: Settings -->
+      <div id="tab-settings" class="panel hidden">
+        <div class="panel-title" style="margin-bottom: 10px;">Настройки доступа</div>
+        <div id="pin-status" class="hidden"></div>
+        <form id="pin-form" style="max-width: 340px;">
+          <div class="form-group">
+            <label class="form-label" for="new-pin">Новый PIN-код (минимум 4 символа)</label>
+            <input class="form-input" id="new-pin" type="password" minlength="4" required />
+          </div>
+          <button class="btn btn-gold btn-sm" type="submit">Сменить PIN</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- Booking Detail Modal -->
+  <div id="booking-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="panel-header" style="margin-bottom: 10px;">
+        <div class="panel-title" style="font-size: 1.25rem;">Запись клиента</div>
+        <button class="btn btn-outline btn-sm" id="close-modal-btn" type="button">✕</button>
+      </div>
+      <div id="modal-body" style="font-size: 0.9rem; display: flex; flex-direction: column; gap: 8px;"></div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+        <button class="btn btn-danger btn-sm" id="cancel-booking-btn" type="button">Отменить запись</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/admin.js"></script>
+</body>
+</html>
